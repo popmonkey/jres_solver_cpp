@@ -111,3 +111,47 @@ TEST(FormatterItineraryTest, NegativeTimezone) {
     EXPECT_EQ(drive_block1.start_local.to_string(), "2022-12-31 21:00:00"); // 02:00 UTC - 5h
     EXPECT_EQ(drive_block1.end_local.to_string(), "2022-12-31 22:00:00");   // 03:00 UTC - 5h
 }
+
+TEST(FormatterItineraryTest, FractionalTimezoneOffsets) {
+    json solved_data = {
+        {"teamMembers", {
+            {{"name", "DriverIST"}, {"isDriver", 1}, {"isSpotter", 0}, {"tzOffset", 5.5}},
+            {{"name", "DriverNST"}, {"isDriver", 1}, {"isSpotter", 0}, {"tzOffset", -3.5}}
+        }},
+        {"schedule", json::array({
+            {
+                {"id", 1},
+                {"startTime", "2023-01-01T12:00:00Z"},
+                {"endTime", "2023-01-01T13:00:00Z"},
+                {"driver", "DriverIST"},
+                {"spotter", "N/A"}
+            },
+            {
+                {"id", 2},
+                {"startTime", "2023-01-01T13:00:00Z"},
+                {"endTime", "2023-01-01T14:00:00Z"},
+                {"driver", "DriverNST"},
+                {"spotter", "N/A"}
+            }
+        })}
+    };
+
+    std::vector<json> schedule_vec;
+    for (const auto& s : solved_data["schedule"]) {
+        schedule_vec.push_back(s);
+    }
+
+    auto itineraries = jres::generate_member_itineraries(schedule_vec, solved_data, false);
+    ASSERT_TRUE(itineraries.count("DriverIST"));
+    ASSERT_TRUE(itineraries.count("DriverNST"));
+
+    EXPECT_DOUBLE_EQ(itineraries.at("DriverIST").tz_offset, 5.5);
+    EXPECT_EQ(itineraries.at("DriverIST").items[0].start_local.to_string(), "2023-01-01 17:30:00");
+    EXPECT_EQ(itineraries.at("DriverIST").items[0].end_local.to_string(), "2023-01-01 18:30:00");
+
+    EXPECT_DOUBLE_EQ(itineraries.at("DriverNST").tz_offset, -3.5);
+    // Resting 12:00-13:00 UTC -> 08:30-09:30, Driving 13:00-14:00 UTC -> 09:30-10:30
+    ASSERT_EQ(itineraries.at("DriverNST").items.size(), 2);
+    EXPECT_EQ(itineraries.at("DriverNST").items[1].start_local.to_string(), "2023-01-01 09:30:00");
+    EXPECT_EQ(itineraries.at("DriverNST").items[1].end_local.to_string(), "2023-01-01 10:30:00");
+}

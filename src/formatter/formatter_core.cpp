@@ -43,13 +43,13 @@ std::map<std::string, MemberItinerary> jres::generate_member_itineraries(
     bool has_spotters
 ) {
     std::map<std::string, std::vector<DutyBlock>> raw_duties;
-    std::map<std::string, int> tz_map;
+    std::map<std::string, double> tz_map;
 
     if (data.contains("teamMembers")) {
         for (const auto& m : data["teamMembers"]) {
             std::string name = m.value("name", "Unknown");
             raw_duties[name] = {};
-            tz_map[name] = m.value("tzOffset", 0);
+            tz_map[name] = m.value("tzOffset", 0.0);
         }
     }
 
@@ -126,14 +126,15 @@ std::map<std::string, MemberItinerary> jres::generate_member_itineraries(
             consolidated.push_back(current);
         }
 
-        int tz_offset = tz_map[name];
-        DateTime last_duty_end_local = race_start_utc.add_hours(tz_offset);
+        double tz_offset = tz_map[name];
+        long long tz_offset_seconds = std::llround(tz_offset * 3600.0);
+        DateTime last_duty_end_local = race_start_utc.add_seconds(tz_offset_seconds);
 
         for (auto& duty : consolidated) {
             std::sort(duty.stints.begin(), duty.stints.end());
 
-            DateTime start_local = duty.start_utc.add_hours(tz_offset);
-            DateTime end_local = duty.end_utc.add_hours(tz_offset);
+            DateTime start_local = duty.start_utc.add_seconds(tz_offset_seconds);
+            DateTime end_local = duty.end_utc.add_seconds(tz_offset_seconds);
 
             double gap_seconds = start_local.diff_seconds(last_duty_end_local);
             if (gap_seconds > 1.0) {
@@ -151,7 +152,7 @@ std::map<std::string, MemberItinerary> jres::generate_member_itineraries(
             last_duty_end_local = end_local;
         }
         
-        DateTime race_end_local = race_end_utc.add_hours(tz_offset);
+        DateTime race_end_local = race_end_utc.add_seconds(tz_offset_seconds);
         
         if (race_end_local.diff_seconds(last_duty_end_local) > 1.0) {
             final_itineraries[name].items.push_back({last_duty_end_local, race_end_local, "Resting"});
@@ -178,6 +179,20 @@ std::string csv_escape(const std::string& field) {
     }
     escaped.push_back('"');
     return escaped;
+}
+
+std::string format_tz_offset(double tz_offset) {
+    long long total_minutes = std::llround(tz_offset * 60.0);
+    std::string sign = (total_minutes >= 0) ? "+" : "-";
+    long long abs_minutes = std::abs(total_minutes);
+    long long hours = abs_minutes / 60;
+    long long minutes = abs_minutes % 60;
+    if (minutes == 0) {
+        return "UTC" + sign + std::to_string(hours);
+    }
+    std::ostringstream oss;
+    oss << "UTC" << sign << hours << ":" << std::setfill('0') << std::setw(2) << minutes;
+    return oss.str();
 }
 
 } // namespace
@@ -295,7 +310,7 @@ std::string jres::generate_summary_csv_string(
 
 std::string generate_itinerary_csv_string(const MemberItinerary& itinerary) {
     std::ostringstream oss;
-    std::string tz_string = std::string("UTC") + (itinerary.tz_offset >= 0 ? "+" : "") + std::to_string(itinerary.tz_offset);
+    std::string tz_string = format_tz_offset(itinerary.tz_offset);
     oss << "Start Time (" << tz_string << "),End Time (" << tz_string << "),Duration,Activity\n";
 
     for (const auto& item : itinerary.items) {
@@ -342,7 +357,7 @@ std::string generate_full_text_report(
             max_activity_width = std::max(max_activity_width, len);
         }
 
-        std::string tz_string = std::string("UTC") + (itinerary.tz_offset >= 0 ? "+" : "") + std::to_string(itinerary.tz_offset);
+        std::string tz_string = format_tz_offset(itinerary.tz_offset);
         f << "\nSchedule for " << name << " (" << tz_string << "):\n";
 
         for (const auto& item : itinerary.items) {

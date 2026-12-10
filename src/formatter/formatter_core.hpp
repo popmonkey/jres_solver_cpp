@@ -23,7 +23,7 @@ namespace jres {
 
     struct MemberItinerary {
         std::vector<ItineraryItem> items;
-        int tz_offset;
+        double tz_offset;
     };
 
     // --- Core File Generation Function ---
