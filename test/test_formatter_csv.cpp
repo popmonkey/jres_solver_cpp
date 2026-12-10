@@ -7,6 +7,7 @@
 #include "gtest/gtest.h"
 #include "formatter/formatter_core.hpp"
 #include "nlohmann/json.hpp"
+#include <filesystem>
 #include <fstream>
 #include <string>
 
@@ -62,12 +63,15 @@ TEST(FormatterCSVTest, HasSpottersFalseWhenNoneOrAllNA) {
         }}}
     };
 
-    const std::string outPath = "/tmp/jres_test_no_spotters.csv";
-    jres::write_output(solved, outPath, "csv");
+    const std::filesystem::path outPath = std::filesystem::temp_directory_path() / "jres_test_no_spotters.csv";
+    jres::write_output(solved, outPath.string(), "csv");
 
     std::ifstream f(outPath);
     ASSERT_TRUE(f.is_open());
     std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    f.close();
+    std::filesystem::remove(outPath);
+
     EXPECT_EQ(content.find("Assigned Spotter"), std::string::npos)
         << "Spotter column should be omitted when spotterMode is 'none'";
 }
@@ -84,9 +88,11 @@ TEST(FormatterCSVTest, WriteToInvalidPathThrows) {
         }}}
     };
 
-    EXPECT_THROW(jres::write_output(solved, "/nonexistent_jres_dir/out.csv", "csv"), std::runtime_error);
-    EXPECT_THROW(jres::write_output(solved, "/nonexistent_jres_dir/out.txt", "txt"), std::runtime_error);
-    EXPECT_THROW(jres::write_output(solved, "/nonexistent_jres_dir/out.zip", "zip"), std::runtime_error);
+    const std::filesystem::path missingDir = std::filesystem::temp_directory_path() / "jres_nonexistent_test_dir";
+    std::filesystem::remove_all(missingDir);
+    EXPECT_THROW(jres::write_output(solved, (missingDir / "out.csv").string(), "csv"), std::runtime_error);
+    EXPECT_THROW(jres::write_output(solved, (missingDir / "out.txt").string(), "txt"), std::runtime_error);
+    EXPECT_THROW(jres::write_output(solved, (missingDir / "out.zip").string(), "zip"), std::runtime_error);
 }
 
 TEST(FormatterCSVTest, SanitizeZipFilename) {
