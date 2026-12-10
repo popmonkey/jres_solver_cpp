@@ -59,19 +59,26 @@ char* allocate_and_copy(const std::string& s) {
 
 JRES_SOLVER_API JresSolverInput* jres_input_from_json(const char* jsonData) {
     last_error_message.clear(); // Clear previous error
+    if (!jsonData) {
+        last_error_message = "Input JSON data is nullptr.";
+        return nullptr;
+    }
     JresSolverInput* input = nullptr;
     try {
         json j = json::parse(jsonData);
+        if (!j.is_object()) {
+            throw std::runtime_error("Top-level JSON must be an object.");
+        }
         input = new JresSolverInput();
 
-        if (j.find("teamMembers") == j.end()) {
-            throw std::runtime_error("Missing 'teamMembers' key in input JSON.");
+        if (j.find("teamMembers") == j.end() || !j["teamMembers"].is_array()) {
+            throw std::runtime_error("Missing or invalid 'teamMembers' array in input JSON.");
         }
-        if (j.find("stints") == j.end()) {
-            throw std::runtime_error("Missing 'stints' key in input JSON.");
+        if (j.find("stints") == j.end() || !j["stints"].is_array()) {
+            throw std::runtime_error("Missing or invalid 'stints' array in input JSON.");
         }
-        if (j.find("availability") == j.end()) {
-            throw std::runtime_error("Missing 'availability' key in input JSON.");
+        if (j.find("availability") == j.end() || !j["availability"].is_object()) {
+            throw std::runtime_error("Missing or invalid 'availability' object in input JSON.");
         }
 
         // Global Constraints
@@ -86,38 +93,47 @@ JRES_SOLVER_API JresSolverInput* jres_input_from_json(const char* jsonData) {
         }
 
         // Team Members
-        input->teamMembers_len = j["teamMembers"].size();
-        input->teamMembers = new JresTeamMember[input->teamMembers_len];
-        for (size_t i = 0; i < input->teamMembers_len; ++i) {
+        input->teamMembers_len = static_cast<int>(j["teamMembers"].size());
+        input->teamMembers = new JresTeamMember[input->teamMembers_len]();
+        for (int i = 0; i < input->teamMembers_len; ++i) {
             auto& member_json = j["teamMembers"][i];
-            input->teamMembers[i].name = allocate_and_copy(member_json["name"]);
+            if (!member_json.is_object()) {
+                throw std::runtime_error("Team member entry must be an object.");
+            }
+            input->teamMembers[i].name = allocate_and_copy(member_json.at("name").get<std::string>());
             input->teamMembers[i].isDriver = member_json.value("isDriver", true);
             input->teamMembers[i].isSpotter = member_json.value("isSpotter", false);
             input->teamMembers[i].tzOffset = member_json.value("tzOffset", 0.0);
         }
 
         // Stints
-        input->stints_len = j["stints"].size();
-        input->stints = new JresStint[input->stints_len];
-        for (size_t i = 0; i < input->stints_len; ++i) {
+        input->stints_len = static_cast<int>(j["stints"].size());
+        input->stints = new JresStint[input->stints_len]();
+        for (int i = 0; i < input->stints_len; ++i) {
             auto& stint_json = j["stints"][i];
-            input->stints[i].id = stint_json["id"];
-            input->stints[i].startTime = allocate_and_copy(stint_json["startTime"]);
-            input->stints[i].endTime = allocate_and_copy(stint_json["endTime"]);
+            if (!stint_json.is_object()) {
+                throw std::runtime_error("Stint entry must be an object.");
+            }
+            input->stints[i].id = stint_json.at("id").get<int>();
+            input->stints[i].startTime = allocate_and_copy(stint_json.at("startTime").get<std::string>());
+            input->stints[i].endTime = allocate_and_copy(stint_json.at("endTime").get<std::string>());
         }
 
         // Availability
-        input->availability_len = j["availability"].size();
-        input->availability = new JresMemberAvailability[input->availability_len];
+        input->availability_len = static_cast<int>(j["availability"].size());
+        input->availability = new JresMemberAvailability[input->availability_len]();
         int member_idx = 0;
         for (auto& [name, avail_map] : j["availability"].items()) {
+            if (!avail_map.is_object()) {
+                throw std::runtime_error("Availability entry for '" + name + "' must be an object.");
+            }
             input->availability[member_idx].name = allocate_and_copy(name);
-            input->availability[member_idx].availability_len = avail_map.size();
-            input->availability[member_idx].availability = new JresAvailabilityEntry[avail_map.size()];
+            input->availability[member_idx].availability_len = static_cast<int>(avail_map.size());
+            input->availability[member_idx].availability = new JresAvailabilityEntry[avail_map.size()]();
             int avail_idx = 0;
             for (auto& [time, availability] : avail_map.items()) {
                 input->availability[member_idx].availability[avail_idx].time = allocate_and_copy(time);
-                input->availability[member_idx].availability[avail_idx].availability = to_jres_availability(availability);
+                input->availability[member_idx].availability[avail_idx].availability = to_jres_availability(availability.get<std::string>());
                 avail_idx++;
             }
             member_idx++;

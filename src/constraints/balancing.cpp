@@ -19,7 +19,7 @@ void add_role_coupling_incentive(
     size_t numStints,
     double weight)
 {
-    if (std::abs(weight) < 1e-6) return;
+    if (numStints < 2 || std::abs(weight) < 1e-6) return;
 
     for (const auto &p : pool) {
         for (size_t s = 0; s < numStints - 1; ++s) {
