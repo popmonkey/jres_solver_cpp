@@ -93,3 +93,14 @@ target_link_libraries(formatter_tests PRIVATE
 
 # Register tests with CTest using GoogleTest discovery
 gtest_discover_tests(formatter_tests)
+
+# =============================================================================
+# Pure C API Compilation & Runtime Test
+# =============================================================================
+add_executable(c_api_test test_c_api.c)
+target_link_libraries(c_api_test PRIVATE jres_solver_lib)
+set_target_properties(c_api_test PROPERTIES
+  INSTALL_RPATH "${CMAKE_BINARY_DIR}"
+  BUILD_WITH_INSTALL_RPATH TRUE
+)
+add_test(NAME CApiTest COMMAND c_api_test)

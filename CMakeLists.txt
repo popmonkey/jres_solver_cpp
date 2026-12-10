@@ -1,10 +1,12 @@
 # Set the minimum required version of CMake
 cmake_minimum_required(VERSION 3.15)
 
-# Set the project name and language
-project(JresSolver CXX)
+# Set the project name and languages (C enabled for public C-API validation)
+project(JresSolver LANGUAGES C CXX)
 
-# Use C++20 standard
+# Use C11 and C++20 standards
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED True)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 

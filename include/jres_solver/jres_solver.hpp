@@ -12,6 +12,10 @@
 #ifndef JRES_SOLVER_HPP
 #define JRES_SOLVER_HPP
 
+#ifndef __cplusplus
+#include <stdbool.h>
+#endif
+
 #if defined(_WIN32)
     #if defined(JRES_STATIC)
         #define JRES_SOLVER_API
@@ -33,25 +37,25 @@ extern "C" {
 /**
  * @brief Enum for member availability.
  */
-enum JresAvailability {
+typedef enum JresAvailability {
     JRES_AVAILABILITY_UNAVAILABLE,
     JRES_AVAILABILITY_AVAILABLE,
     JRES_AVAILABILITY_PREFERRED
-};
+} JresAvailability;
 
 /**
  * @brief Enum for spotter scheduling mode.
  */
-enum JresSpotterMode {
+typedef enum JresSpotterMode {
     JRES_SPOTTER_MODE_NONE = 0,
     JRES_SPOTTER_MODE_INTEGRATED = 1,
     JRES_SPOTTER_MODE_SEQUENTIAL = 2
-};
+} JresSpotterMode;
 
 /**
  * @brief Options for the solver.
  */
-struct JresSolverOptions {
+typedef struct JresSolverOptions {
     /** @brief Maximum time in seconds to let the solver run. */
     int timeLimit;
     /** @brief Type of spotter scheduling to use. */
@@ -64,12 +68,12 @@ struct JresSolverOptions {
     double roleCouplingWeight;
     /** @brief Weight for adhering to a rotation beat or fairness metric (default: 0.0). */
     double rotationBeatWeight;
-};
+} JresSolverOptions;
 
 /**
  * @brief Represents a single team member.
  */
-struct JresTeamMember {
+typedef struct JresTeamMember {
     /** @brief Unique name of the team member. */
     const char* name;
     /** @brief 1 if the member can drive, 0 otherwise. */
@@ -78,46 +82,46 @@ struct JresTeamMember {
     int isSpotter;
     /** @brief Timezone offset, in hours from UTC. */
     double tzOffset;
-};
+} JresTeamMember;
 
 /**
  * @brief Represents a single race stint.
  */
-struct JresStint {
+typedef struct JresStint {
     /** @brief Unique identifier for the stint. */
     int id;
     /** @brief ISO 8601 timestamp for the start of the stint. */
     const char* startTime;
     /** @brief ISO 8601 timestamp for the end of the stint. */
     const char* endTime;
-};
+} JresStint;
 
 /**
  * @brief Represents a single availability entry for a team member.
  */
-struct JresAvailabilityEntry {
+typedef struct JresAvailabilityEntry {
     /** @brief An ISO 8601 timestamp for the hour slot. */
     const char* time;
     /** @brief The availability for that hour. */
     JresAvailability availability;
-};
+} JresAvailabilityEntry;
 
 /**
  * @brief Represents the availability for a single team member.
  */
-struct JresMemberAvailability {
+typedef struct JresMemberAvailability {
     /** @brief The name of the team member. */
     const char* name;
     /** @brief A pointer to an array of availability entries. */
     JresAvailabilityEntry* availability;
     /** @brief The number of availability entries for this member. */
     int availability_len;
-};
+} JresMemberAvailability;
 
 /**
  * @brief The main input struct for the solver.
  */
-struct JresSolverInput {
+typedef struct JresSolverInput {
     /** @brief Required consecutive stints (drivers must do this many stints in a row, except potentially the last one). */
     int consecutiveStints;
     /** @brief Minimum rest time in hours required after a shift. */
@@ -138,12 +142,12 @@ struct JresSolverInput {
     JresStint* stints;
     /** @brief The number of stints. */
     int stints_len;
-};
+} JresSolverInput;
 
 /**
  * @brief Represents a single entry in the solved schedule.
  */
-struct JresScheduleEntry {
+typedef struct JresScheduleEntry {
     /** @brief The ID of the stint. */
     int id;
     /** @brief ISO 8601 timestamp for the start of the stint. */
@@ -154,12 +158,12 @@ struct JresScheduleEntry {
     const char* driver;
     /** @brief Name of the assigned spotter. */
     const char* spotter;
-};
+} JresScheduleEntry;
 
 /**
  * @brief Solver performance and complexity metrics.
  */
-struct JresSolverStats {
+typedef struct JresSolverStats {
     /** @brief The number of columns in the solver model. */
     int modelColumns;
     /** @brief The number of rows in the solver model. */
@@ -174,12 +178,12 @@ struct JresSolverStats {
     double driverSolveDurationMs;
     /** @brief The time taken to solve for the spotters in milliseconds (sequential mode only). */
     double spotterSolveDurationMs;
-};
+} JresSolverStats;
 
 /**
  * @brief Configuration parameters used for the solution.
  */
-struct JresInputConfig {
+typedef struct JresInputConfig {
     /** @brief Required consecutive stints (drivers must do this many stints in a row, except potentially the last one). */
     int consecutiveStints;
     /** @brief Minimum rest time in hours required after a shift. */
@@ -188,12 +192,12 @@ struct JresInputConfig {
     int maximumBusyHours;
     /** @brief The name of the team member who must drive the first stint. */
     const char* firstStintDriver;
-};
+} JresInputConfig;
 
 /**
  * @brief The main output struct from the solver.
  */
-struct JresSolverOutput {
+typedef struct JresSolverOutput {
     /** @brief A pointer to an array of schedule entries. */
     JresScheduleEntry* schedule;
     /** @brief The number of schedule entries. */
@@ -212,7 +216,7 @@ struct JresSolverOutput {
     JresTeamMember* teamMembers;
     /** @brief The number of team members. */
     int teamMembers_len;
-};
+} JresSolverOutput;
 
 // --- Public C-API Functions ---
 
@@ -223,14 +227,14 @@ JRES_SOLVER_API JresSolverOutput* diagnose_race_schedule(const JresSolverInput* 
  * @brief Returns the version string of the library.
  * @return A null-terminated string containing the version (e.g., "1.0.0").
  */
-JRES_SOLVER_API const char* jres_get_version();
+JRES_SOLVER_API const char* jres_get_version(void);
 
 JRES_SOLVER_API JresSolverInput* jres_input_from_json(const char* jsonData);
 JRES_SOLVER_API char* jres_output_to_json(const JresSolverOutput* output);
 
 JRES_SOLVER_API void free_jres_solver_input(JresSolverInput* input);
 JRES_SOLVER_API void free_jres_solver_output(JresSolverOutput* output);
-JRES_SOLVER_API const char* jres_get_last_error();
+JRES_SOLVER_API const char* jres_get_last_error(void);
 JRES_SOLVER_API void free_json_string(char* json_string);
 
 #ifdef __cplusplus
