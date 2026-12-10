@@ -11,6 +11,17 @@
 namespace jres::internal {
 
 namespace TimeHelpers {
+    // Thread-safe portable gmtime
+    std::tm* safe_gmtime(const std::time_t* timer, std::tm* buf)
+    {
+#if defined(_WIN32) || defined(_WIN64)
+        gmtime_s(buf, timer);
+        return buf;
+#else
+        return gmtime_r(timer, buf);
+#endif
+    }
+
     // Portable timegm replacement
     std::time_t timegm_portable(std::tm *tm)
     {
@@ -24,15 +35,19 @@ namespace TimeHelpers {
     std::chrono::system_clock::time_point stringToTimePoint(const std::string &utc_string)
     {
         std::tm tm = {};
-        std::stringstream ss(utc_string);
+        std::istringstream ss(utc_string);
         ss >> std::get_time(&tm, "%Y-%m-%dT%H:%M:%S");
+        if (ss.fail()) {
+            throw std::runtime_error("Invalid ISO 8601 timestamp: " + utc_string);
+        }
         return std::chrono::system_clock::from_time_t(timegm_portable(&tm));
     }
 
     std::string timePointToString(std::chrono::system_clock::time_point tp)
     {
         std::time_t time = std::chrono::system_clock::to_time_t(tp);
-        std::tm tm = *std::gmtime(&time);
+        std::tm tm = {};
+        safe_gmtime(&time, &tm);
         std::stringstream ss;
         ss << std::put_time(&tm, "%Y-%m-%dT%H:%M:%SZ");
         return ss.str();
@@ -41,17 +56,17 @@ namespace TimeHelpers {
     std::string timePointToKey(std::chrono::system_clock::time_point tp)
     {
         std::time_t time = std::chrono::system_clock::to_time_t(tp);
-        std::tm tm = *std::gmtime(&time);
+        std::tm tm = {};
+        safe_gmtime(&time, &tm);
         std::stringstream ss;
         ss << std::put_time(&tm, "%Y-%m-%dT%H:00:00.000Z");
         return ss.str();
     }
     
     std::time_t roundToHour(std::time_t t) {
-        std::tm tm = *std::gmtime(&t);
-        tm.tm_min = 0;
-        tm.tm_sec = 0;
-        return timegm_portable(&tm);
+        std::time_t rem = t % 3600;
+        if (rem < 0) rem += 3600;
+        return t - rem;
     }
 }
 
@@ -160,8 +175,8 @@ char* allocate_and_copy(const std::string& s) {
 
 JresSolverOutput* to_c_output(const SolverOutput& output, const JresSolverOptions& options) {
     JresSolverOutput* c_output = new JresSolverOutput();
-    c_output->schedule_len = output.schedule.size();
-    c_output->schedule = new JresScheduleEntry[c_output->schedule_len];
+    c_output->schedule_len = static_cast<int>(output.schedule.size());
+    c_output->schedule = new JresScheduleEntry[c_output->schedule_len]();
 
     for (size_t i = 0; i < output.schedule.size(); ++i) {
         c_output->schedule[i].id = output.schedule[i].id;
@@ -179,8 +194,8 @@ JresSolverOutput* to_c_output(const SolverOutput& output, const JresSolverOption
         c_output->schedule[i].spotter = allocate_and_copy(spotter);
     }
 
-    c_output->diagnosis_len = output.diagnosis.size();
-    c_output->diagnosis = new const char*[c_output->diagnosis_len];
+    c_output->diagnosis_len = static_cast<int>(output.diagnosis.size());
+    c_output->diagnosis = new const char*[c_output->diagnosis_len]();
     for (size_t i = 0; i < output.diagnosis.size(); ++i) {
         c_output->diagnosis[i] = allocate_and_copy(output.diagnosis[i]);
     }
@@ -214,8 +229,8 @@ JresSolverOutput* to_c_output(const SolverOutput& output, const JresSolverOption
     }
 
     // Copy teamMembers
-    c_output->teamMembers_len = output.teamMembers.size();
-    c_output->teamMembers = new JresTeamMember[c_output->teamMembers_len];
+    c_output->teamMembers_len = static_cast<int>(output.teamMembers.size());
+    c_output->teamMembers = new JresTeamMember[c_output->teamMembers_len]();
     for (size_t i = 0; i < output.teamMembers.size(); ++i) {
         std::string name = output.strings.get_string(output.teamMembers[i].nameId);
         c_output->teamMembers[i].name = allocate_and_copy(name);

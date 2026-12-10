@@ -372,16 +372,21 @@ jres::internal::SolverOutput JresStandardSolver::solve()
     output.stats.spotterSolveDurationMs = 0.0;
 
     HighsModelStatus status = m_highs->getModelStatus();
+    const auto& solution = m_highs->getSolution();
+    const std::vector<double>& colValues = solution.col_value;
 
-    // Check for infeasibility
-    if (status != HighsModelStatus::kOptimal && status != HighsModelStatus::kTimeLimit) {
-        output.diagnosis.push_back("Model is infeasible (Status: " + std::to_string((int)status) + ")");
+    // Check for infeasibility or missing primal solution (e.g., time limit reached before first feasible solution)
+    if ((status != HighsModelStatus::kOptimal && status != HighsModelStatus::kTimeLimit) ||
+        !solution.value_valid || colValues.empty()) {
+        if (status == HighsModelStatus::kTimeLimit) {
+            output.diagnosis.push_back("Solver reached time limit before finding a feasible solution.");
+        } else {
+            output.diagnosis.push_back("Model is infeasible (Status: " + std::to_string((int)status) + ")");
+        }
         return output;
     }
 
     // --- Extract Solution and Diagnostics ---
-    const auto& solution = m_highs->getSolution();
-    const std::vector<double>& colValues = solution.col_value;
 
     // Use human-readable diagnostic formatter
     auto formattedDiags = jres::analysis::formatHumanDiagnostic(
@@ -406,7 +411,7 @@ jres::internal::SolverOutput JresStandardSolver::solve()
         for (const auto& p : m_driverPool) {
             if (m_driverWorkVars.count({p.nameId, (int)s})) {
                 int idx = m_driverWorkVars.at({p.nameId, (int)s});
-                if (colValues[idx] > 0.5) {
+                if (idx < (int)colValues.size() && colValues[idx] > 0.5) {
                     entry.driverId = p.nameId;
                     break;
                 }
@@ -418,7 +423,7 @@ jres::internal::SolverOutput JresStandardSolver::solve()
             for (const auto& p : m_spotterPool) {
                 if (m_spotterWorkVars.count({p.nameId, (int)s})) {
                     int idx = m_spotterWorkVars.at({p.nameId, (int)s});
-                    if (colValues[idx] > 0.5) {
+                    if (idx < (int)colValues.size() && colValues[idx] > 0.5) {
                         entry.spotterId = p.nameId;
                         break;
                     }
@@ -514,13 +519,14 @@ jres::internal::SolverOutput JresStandardSolver::solve()
             output.stats.spotterSolveDurationMs = duration<double, std::milli>(spotterEnd - spotterStart).count();
 
             HighsModelStatus spotterStatus = spotterSolver.getModelStatus();
-            if (spotterStatus == HighsModelStatus::kOptimal || spotterStatus == HighsModelStatus::kTimeLimit) {
-                const auto& spotterSolution = spotterSolver.getSolution();
-                const std::vector<double>& sColValues = spotterSolution.col_value;
+            const auto& spotterSolution = spotterSolver.getSolution();
+            const std::vector<double>& sColValues = spotterSolution.col_value;
+            if ((spotterStatus == HighsModelStatus::kOptimal || spotterStatus == HighsModelStatus::kTimeLimit) &&
+                spotterSolution.value_valid && !sColValues.empty()) {
 
                 // Check Spotter Slacks
                 for (const auto& [varIdx, info] : m_slackInfo) {
-                    if (varIdx < sColValues.size() && sColValues[varIdx] > 0.001) {
+                    if (varIdx < (int)sColValues.size() && sColValues[varIdx] > 0.001) {
                         std::ostringstream ss;
                         std::string memberName = m_input.strings.get_string(info.memberNameId);
                         ss << "Violation: " << info.type << " for Spotter " << memberName;
@@ -535,7 +541,7 @@ jres::internal::SolverOutput JresStandardSolver::solve()
                     for (const auto& p : m_spotterPool) {
                         if (m_spotterWorkVars.count({p.nameId, (int)s})) {
                             int idx = m_spotterWorkVars.at({p.nameId, (int)s});
-                            if (sColValues[idx] > 0.5) {
+                            if (idx < (int)sColValues.size() && sColValues[idx] > 0.5) {
                                 output.schedule[s].spotterId = p.nameId;
                                 if (m_unavailableVars.count(idx)) {
                                     std::string name = m_input.strings.get_string(p.nameId);
@@ -546,6 +552,8 @@ jres::internal::SolverOutput JresStandardSolver::solve()
                         }
                     }
                 }
+            } else if (spotterStatus == HighsModelStatus::kTimeLimit) {
+                output.diagnosis.push_back("Spotter solver reached time limit before finding a feasible solution.");
             } else {
                 output.diagnosis.push_back("Spotter assignment infeasible (Status: " + std::to_string((int)spotterStatus) + ")");
             }
