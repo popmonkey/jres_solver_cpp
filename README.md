@@ -38,7 +38,7 @@ The C-API uses the following structs to pass data to and from the solver.
 | :--- | :--- | :--- |
 | `consecutiveStints` | `int` | Hard constraint: Required number of consecutive stints a driver must perform (block size). |
 | `minimumRestHours` | `int` | Hard constraint: Minimum contiguous rest time required once per race. |
-| `maxBusyHours` | `int` | Hard constraint: Maximum total time (driving + spotting) a member can work before a required rest. |
+| `maximumBusyHours` | `int` | Hard constraint: Maximum total time (driving + spotting) a member can work before a required rest. |
 | `firstStintDriver` | `const char*` | Hard constraint: The name of the team member who must drive the first stint. |
 | `teamMembers` | `JresTeamMember*` | A pointer to an array of team members. |
 | `teamMembers_len` | `int` | The number of team members. |
@@ -89,6 +89,7 @@ These structs are used to represent the availability of team members.
 | `diagnosis_len` | `int` | The number of diagnosis strings. |
 | `stats` | `JresSolverStats*` | Solver performance and complexity metrics. |
 | `options` | `JresSolverOptions*` | The options used to generate this solution. |
+| `config` | `JresInputConfig*` | The input configuration used to generate this solution. |
 | `teamMembers` | `JresTeamMember*` | A pointer to an array of team members, including their tzOffset. |
 | `teamMembers_len` | `int` | The number of team members. |
 

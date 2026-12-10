@@ -29,8 +29,8 @@ The library provides helper functions to convert between its C-API data structur
 
 ### Public headers
 
-The library exposes its API via headers in `include/jres_solver/`. Designed for seamless Foreign Function Interface (FFI) integration with languages like Python, Ruby, and Go, these headers are strictly:
-* **C-Compatible:** All exported symbols utilize extern "C" linkage.
+The library exposes its API via headers in `include/jres_solver/` (`jres_solver.hpp` and the C alias `jres_solver.h`). Designed for seamless Foreign Function Interface (FFI) integration with languages like C, Python, Ruby, and Go, these headers are strictly:
+* **C-Compatible:** Valid C11 (`typedef enum`/`struct`, `<stdbool.h>`, `(void)` zero-arg prototypes) with `extern "C"` linkage under C++.
 * **Self-Contained:** The interface uses standard C types and opaque handles only, ensuring no dependency on the C++ Standard Library (STL) at the boundary.
 * **Standalone:** Each header is fully self-sufficient and requires no prior includes.
 
@@ -73,10 +73,17 @@ This project uses CMake for building.
 
 ### Running Tests
 
-The project uses GoogleTest for its test suite. To run the tests, execute the following command from the `build` directory:
+The project uses GoogleTest for its C++ test suite plus a pure C11 smoke test (`CApiTest` in `test/test_c_api.c`) to verify both C and C++ builds. To run all tests, execute from the `build` directory:
 
 ```bash
-ctest
+ctest --output-on-failure
+```
+
+To build and run the test suite with AddressSanitizer and UndefinedBehaviorSanitizer enabled:
+```bash
+cmake -B build -DJRES_ENABLE_SANITIZERS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 There is also a script to test the formatter's stdout functionality:
