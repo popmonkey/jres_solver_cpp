@@ -15,7 +15,6 @@ It has been structured as a C-API library (`jres_solver`) and a simple CLI clien
 |   └── jres_solver/                # The public C-API header for the library
 ├── src/                            # The C++ library implementation
 |   ├── jres_solver.cpp             # C-API Wrapper and Orchestrator
-|   ├── jres_solver_base.cpp        # Shared logic for the solver
 |   ├── jres_standard_solver.cpp    # Standard Solver (Elastic/Diagnostic enabled)
 |   ├── jres_internal_types.cpp     # Internal C++ data structures
 |   ├── jres_json_converter.cpp     # JSON conversion logic
@@ -124,6 +123,22 @@ This will create the main products in the `build/` directory:
   * `libjres_solver.so` or `libjres_solver.a` (or `.dll`/`.lib`): The shared or static library. The type depends on the `BUILD_SHARED_LIBS` CMake option (defaults to ON).
   * `jres_solver` (or `jres_solver.exe`): The solver CLI executable.
   * `jres_formatter` (or `jres_formatter.exe`): The formatter CLI executable.
+
+## Running Tests
+
+Run the C++ (GoogleTest) and pure C11 (`CApiTest`) test suites via CTest:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+To run tests with AddressSanitizer and UndefinedBehaviorSanitizer:
+
+```bash
+cmake -B build -DJRES_ENABLE_SANITIZERS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
 
 ## Running the CLI Clients
 
