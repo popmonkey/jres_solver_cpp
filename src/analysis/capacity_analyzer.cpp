@@ -47,12 +47,16 @@ CapacityAnalysis CapacityAnalyzer::calculate_max_potential_capacity(
         auto member_availability_it = input.availability.find(p.nameId);
         if (member_availability_it != input.availability.end()) {
             for (size_t s = 0; s < input.stints.size(); ++s) {
-                // Check if this stint time is unavailable
-                std::time_t key = TimeHelpers::roundToHour(startTimes[s]);
-                auto time_it = member_availability_it->second.find(key);
-                if (time_it != member_availability_it->second.end() && 
-                    time_it->second == Availability::Unavailable) {
-                    is_available[s] = false;
+                // Check every hour bucket overlapped by [startTimes[s], endTimes[s])
+                std::time_t cursor = TimeHelpers::roundToHour(startTimes[s]);
+                while (cursor < endTimes[s]) {
+                    auto time_it = member_availability_it->second.find(cursor);
+                    if (time_it != member_availability_it->second.end() && 
+                        time_it->second == Availability::Unavailable) {
+                        is_available[s] = false;
+                        break;
+                    }
+                    cursor += 3600;
                 }
             }
         }

@@ -33,7 +33,7 @@ JRES_SOLVER_API JresSolverOutput* solve_race_schedule(const JresSolverInput* inp
     }
     try {
         jres::internal::SolverInput internal_input = jres::internal::from_c_input(input);
-        JresStandardSolver solver(internal_input, *options);
+        JresStandardSolver solver(internal_input, *options, false);
         jres::internal::SolverOutput internal_output = solver.solve();
         return jres::internal::to_c_output(internal_output, *options);
     } catch (const std::exception& e) {
@@ -52,7 +52,7 @@ JRES_SOLVER_API JresSolverOutput* diagnose_race_schedule(const JresSolverInput* 
     }
     try {
         jres::internal::SolverInput internal_input = jres::internal::from_c_input(input);
-        JresStandardSolver solver(internal_input, *options);
+        JresStandardSolver solver(internal_input, *options, true);
         jres::internal::SolverOutput internal_output = solver.solve();
         return jres::internal::to_c_output(internal_output, *options);
     } catch (const std::exception& e) {

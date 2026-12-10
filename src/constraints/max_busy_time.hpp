@@ -20,7 +20,8 @@ void apply_max_busy_time_constraints(
     const std::map<std::pair<jres::internal::ID, int>, int>& spotterVars,
     bool enforceCombined,
     std::map<int, jres::internal::SlackInfo>& slackInfo,
-    const std::vector<jres::internal::ScheduleEntry>* fixedSchedule = nullptr
+    const std::vector<jres::internal::ScheduleEntry>* fixedSchedule = nullptr,
+    bool elastic = false
 );
 
 }

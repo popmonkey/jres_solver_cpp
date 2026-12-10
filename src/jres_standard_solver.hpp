@@ -17,7 +17,7 @@ class Highs;
 class JresStandardSolver
 {
 public:
-    JresStandardSolver(const jres::internal::SolverInput& input, const JresSolverOptions& options);
+    JresStandardSolver(const jres::internal::SolverInput& input, const JresSolverOptions& options, bool diagnosticMode = false);
     ~JresStandardSolver();
 
     jres::internal::SolverOutput solve();
@@ -25,6 +25,7 @@ public:
 private:
     const jres::internal::SolverInput& m_input;
     const JresSolverOptions& m_options;
+    bool m_diagnosticMode;
 
     // Filtered Participant Pools
     std::vector<jres::internal::TeamMember> m_driverPool;
@@ -40,7 +41,6 @@ private:
     std::unique_ptr<Highs> m_highs;
     std::map<std::pair<jres::internal::ID, int>, int> m_driverWorkVars;
     std::map<std::pair<jres::internal::ID, int>, int> m_spotterWorkVars;
-    std::map<std::pair<jres::internal::ID, int>, int> m_switchVars;
 
     // Elastic Solver State
     std::map<int, jres::internal::SlackInfo> m_slackInfo;
