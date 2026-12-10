@@ -18,14 +18,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-13
+          - os: macos-15
             arch: x64
             platform_name: macos-x64
-            cmake_args: "-DOPENMP=OFF"
-          - os: macos-latest
+            cmake_args: "-DOPENMP=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64"
+          - os: macos-15
             arch: arm64
             platform_name: macos-arm64
-            cmake_args: "-DOPENMP=OFF"
+            cmake_args: "-DOPENMP=OFF -DCMAKE_OSX_ARCHITECTURES=arm64"
           - os: windows-2022
             arch: x64
             platform_name: windows-x64
