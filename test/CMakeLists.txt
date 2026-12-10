@@ -8,8 +8,8 @@ include(FetchContent)
 # FORCE STATIC GOOGLETEST
 # We force Shared Libs OFF for GTest so we don't need to chase down gtest.dll
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Force static GTest" FORCE)
-# We force Shared CRT ON so it links correctly with the rest of the MSVC project (/MD)
-set(gtest_force_shared_crt ON CACHE BOOL "Force shared CRT" FORCE)
+# Match Static CRT (/MT) configured in the root CMakeLists.txt for MSVC static HiGHS builds
+set(gtest_force_shared_crt OFF CACHE BOOL "Match static CRT (/MT)" FORCE)
 
 FetchContent_Declare(
   googletest
@@ -45,19 +45,12 @@ add_executable(solver_tests
   test_long_race.cpp
 )
 
-add_dependencies(solver_tests jres_solver_lib)
-
-if (WIN32)
-  target_link_directories(solver_tests PRIVATE 
-    ${CMAKE_BINARY_DIR}/Release
-  )
-endif()
-
 target_link_libraries(solver_tests PRIVATE
   jres_solver_lib
   gtest_main
   nlohmann_json
 )
+jres_apply_target_flags(solver_tests)
 
 target_include_directories(solver_tests PRIVATE
   ${JRES_SOLVER_INCLUDE_DIR}
@@ -90,6 +83,7 @@ target_link_libraries(formatter_tests PRIVATE
   gtest_main
   nlohmann_json
 )
+jres_apply_target_flags(formatter_tests)
 
 # Register tests with CTest using GoogleTest discovery
 gtest_discover_tests(formatter_tests)
@@ -99,6 +93,7 @@ gtest_discover_tests(formatter_tests)
 # =============================================================================
 add_executable(c_api_test test_c_api.c)
 target_link_libraries(c_api_test PRIVATE jres_solver_lib)
+jres_apply_target_flags(c_api_test)
 set_target_properties(c_api_test PROPERTIES
   INSTALL_RPATH "${CMAKE_BINARY_DIR}"
   BUILD_WITH_INSTALL_RPATH TRUE
