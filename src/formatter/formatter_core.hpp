@@ -61,4 +61,6 @@ namespace jres {
         bool has_spotters
     );
 
+    std::string sanitize_zip_filename(const std::string& name);
+
 }

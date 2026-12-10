@@ -5,16 +5,24 @@
  */
 #include "utils/zip_writer.hpp"
 #include <array>
+#include <stdexcept>
 
 namespace jres {
 
     ZipWriter::ZipWriter(const std::string& out_filename) : m_is_closed(false) {
         m_file.open(out_filename, std::ios::binary);
+        if (!m_file.is_open()) {
+            throw std::runtime_error("Failed to open zip file for writing: " + out_filename);
+        }
     }
 
     ZipWriter::~ZipWriter() {
         if (!m_is_closed) {
-            close();
+            try {
+                close();
+            } catch (...) {
+                // Destructors must not throw
+            }
         }
     }
 
@@ -24,7 +32,7 @@ namespace jres {
         for (unsigned char c : data) {
             crc ^= c;
             for (int i = 0; i < 8; i++) {
-                crc = (crc >> 1) ^ (0xEDB88320 & (-(crc & 1)));
+                crc = (crc >> 1) ^ ((crc & 1u) ? 0xEDB88320u : 0u);
             }
         }
         return ~crc;
@@ -110,8 +118,13 @@ namespace jres {
     void ZipWriter::close() {
         if (m_is_closed) return;
         write_central_directory();
+        m_file.flush();
+        bool ok = m_file.good();
         m_file.close();
         m_is_closed = true;
+        if (!ok) {
+            throw std::runtime_error("Failed while writing zip archive.");
+        }
     }
 
 }

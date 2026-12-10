@@ -15,7 +15,10 @@
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <set>
+#include <stdexcept>
 
 using namespace jres;
 using json = nlohmann::json;
@@ -158,6 +161,46 @@ std::map<std::string, MemberItinerary> jres::generate_member_itineraries(
     return final_itineraries;
 }
 
+namespace {
+
+std::string csv_escape(const std::string& field) {
+    if (field.find_first_of(",\"\r\n") == std::string::npos) {
+        return field;
+    }
+    std::string escaped;
+    escaped.reserve(field.size() + 2);
+    escaped.push_back('"');
+    for (char c : field) {
+        if (c == '"') {
+            escaped.push_back('"');
+        }
+        escaped.push_back(c);
+    }
+    escaped.push_back('"');
+    return escaped;
+}
+
+} // namespace
+
+std::string jres::sanitize_zip_filename(const std::string& name) {
+    std::string safe;
+    safe.reserve(name.size());
+    for (unsigned char c : name) {
+        if (std::isalnum(c) || c == '_' || c == '-') {
+            safe.push_back(static_cast<char>(c));
+        } else {
+            safe.push_back('_');
+        }
+    }
+    // Trim leading/trailing underscores
+    size_t start = safe.find_first_not_of('_');
+    if (start == std::string::npos) {
+        return "member";
+    }
+    size_t end = safe.find_last_not_of('_');
+    return safe.substr(start, end - start + 1);
+}
+
 std::string jres::generate_schedule_csv_string(const std::vector<json>& schedule, bool has_spotters) {
     std::ostringstream oss;
     oss << "Stint,Start Time (UTC),End Time (UTC),Assigned Driver";
@@ -166,11 +209,11 @@ std::string jres::generate_schedule_csv_string(const std::vector<json>& schedule
 
     for (const auto& entry : schedule) {
         oss << entry.value("id", 0) << "," 
-            << entry.value("startTime", "") << "," 
-            << entry.value("endTime", "") << "," 
-            << entry.value("driver", "N/A");
+            << csv_escape(entry.value("startTime", "")) << "," 
+            << csv_escape(entry.value("endTime", "")) << "," 
+            << csv_escape(entry.value("driver", "N/A"));
         if (has_spotters) {
-            oss << "," << (entry.contains("spotter") ? entry.value("spotter", "N/A") : "N/A");
+            oss << "," << csv_escape(entry.contains("spotter") ? entry.value("spotter", "N/A") : "N/A");
         }
         oss << "\n";
     }
@@ -237,13 +280,13 @@ std::string jres::generate_summary_csv_string(
     oss << "Role,Name,Total Stints\n";
     
     for (const auto& [name, stint_count] : driver_stats) {
-        oss << "Driver," << name << "," << stint_count << "\n";
+        oss << "Driver," << csv_escape(name) << "," << stint_count << "\n";
     }
     
     if (has_spotters) {
         for (const auto& [name, count] : spotter_stats) {
             if (count > 0) {
-                oss << "Spotter," << name << "," << count << "\n";
+                oss << "Spotter," << csv_escape(name) << "," << count << "\n";
             }
         }
     }
@@ -257,10 +300,10 @@ std::string generate_itinerary_csv_string(const MemberItinerary& itinerary) {
 
     for (const auto& item : itinerary.items) {
          double dur = item.end_local.diff_seconds(item.start_local);
-         oss << item.start_local.to_string() << "," 
-             << item.end_local.to_string() << ","
-             << DateTime::format_duration((long long)dur) << ","
-             << item.activity << "\n";
+         oss << csv_escape(item.start_local.to_string()) << "," 
+             << csv_escape(item.end_local.to_string()) << ","
+             << csv_escape(DateTime::format_duration((long long)dur)) << ","
+             << csv_escape(item.activity) << "\n";
     }
     return oss.str();
 }
@@ -326,7 +369,13 @@ void _write_to_txt(
     bool has_spotters
 ) {
     std::ofstream f(filename);
+    if (!f.is_open()) {
+        throw std::runtime_error("Failed to open output file for writing: " + filename);
+    }
     f << generate_full_text_report(schedule, driver_stats, spotter_stats, itineraries, has_spotters);
+    if (!f.good()) {
+        throw std::runtime_error("Failed while writing output file: " + filename);
+    }
 }
 
 void _write_to_zip(
@@ -342,19 +391,30 @@ void _write_to_zip(
     zip.add_file("summaries.csv", jres::generate_summary_csv_string(driver_stats, spotter_stats, has_spotters));
     zip.add_file("summary.txt", generate_full_text_report(schedule, driver_stats, spotter_stats, itineraries, has_spotters));
 
+    std::set<std::string> used_names;
     for (const auto& [name, itinerary] : itineraries) {
         if (itinerary.items.empty()) continue;
-        std::string safe_name = name;
-        std::replace(safe_name.begin(), safe_name.end(), ' ', '_');
-        std::replace(safe_name.begin(), safe_name.end(), '/', '_');
-        zip.add_file("itinerary_" + safe_name + ".csv", generate_itinerary_csv_string(itinerary));
+        std::string base_name = jres::sanitize_zip_filename(name);
+        std::string unique_name = base_name;
+        int suffix = 2;
+        while (used_names.count(unique_name)) {
+            unique_name = base_name + "_" + std::to_string(suffix++);
+        }
+        used_names.insert(unique_name);
+        zip.add_file("itinerary_" + unique_name + ".csv", generate_itinerary_csv_string(itinerary));
     }
     zip.close();
 }
 
 void _write_to_csv_file(const std::vector<json>& schedule, const std::string& filename, bool has_spotters) {
     std::ofstream f(filename);
+    if (!f.is_open()) {
+        throw std::runtime_error("Failed to open output file for writing: " + filename);
+    }
     f << jres::generate_schedule_csv_string(schedule, has_spotters);
+    if (!f.good()) {
+        throw std::runtime_error("Failed while writing output file: " + filename);
+    }
 }
 
 void jres::write_output(
@@ -371,12 +431,19 @@ void jres::write_output(
     const auto& data = solved_data;
     
     bool has_spotters = false;
-    if (!schedule.empty()) {
-        const auto& first_entry = schedule[0];
-        // Check if spotter field is present and not null/empty-string.
-        has_spotters = first_entry.contains("spotter") && 
-                       (!first_entry["spotter"].is_null()) && 
-                       (!first_entry["spotter"].is_string() || !first_entry["spotter"].get<std::string>().empty());
+    if (solved_data.contains("options") && solved_data["options"].is_object() &&
+        solved_data["options"].contains("spotterMode") && solved_data["options"]["spotterMode"].is_string()) {
+        has_spotters = (solved_data["options"]["spotterMode"].get<std::string>() != "none");
+    } else {
+        for (const auto& entry : schedule) {
+            if (entry.contains("spotter") && entry["spotter"].is_string()) {
+                std::string s = entry["spotter"].get<std::string>();
+                if (!s.empty() && s != "N/A") {
+                    has_spotters = true;
+                    break;
+                }
+            }
+        }
     }
 
     std::map<std::string, int> driver_stats; 
