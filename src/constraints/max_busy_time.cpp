@@ -11,6 +11,8 @@
 
 namespace jres::constraints {
 
+static const double kPenaltySlack = 100000.0;
+
 void apply_max_busy_time_constraints(
     Highs &highs,
     const jres::internal::SolverInput& input,
@@ -19,7 +21,8 @@ void apply_max_busy_time_constraints(
     const std::map<std::pair<jres::internal::ID, int>, int>& spotterVars,
     bool enforceCombined,
     std::map<int, jres::internal::SlackInfo>& slackInfo,
-    const std::vector<jres::internal::ScheduleEntry>* fixedSchedule
+    const std::vector<jres::internal::ScheduleEntry>* fixedSchedule,
+    bool elastic
 )
 {
     using namespace jres::internal;
@@ -88,6 +91,22 @@ void apply_max_busy_time_constraints(
                     }
                     
                     if (!idx.empty() || maxAssignments < 0) {
+                        if (elastic) {
+                            int slackVar = highs.getNumCol();
+                            highs.addVar(0.0, kHighsInf);
+                            highs.changeColCost(slackVar, kPenaltySlack);
+
+                            SlackInfo info;
+                            info.type = "Max Busy Time";
+                            info.memberNameId = p.nameId;
+                            info.stintIndex = static_cast<int>(e);
+                            info.limit = static_cast<double>(input.maximumBusyHours);
+                            info.actual = currentDuration;
+                            slackInfo[slackVar] = info;
+
+                            idx.push_back(slackVar);
+                            val.push_back(-1.0);
+                        }
                         highs.addRow(-kHighsInf, maxAssignments, (int)idx.size(), idx.data(), val.data());
                     }
                     

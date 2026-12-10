@@ -25,8 +25,8 @@ static const double kPenaltyUnavailable = 10000000.0;    // Original value, high
 static const double kRewardPreferred = -1.0;
 static const double kRewardProximity = -0.5; // Incentive for spotting adjacent to driving
 
-JresStandardSolver::JresStandardSolver(const jres::internal::SolverInput& input, const JresSolverOptions& options)
-    : m_input(input), m_options(options)
+JresStandardSolver::JresStandardSolver(const jres::internal::SolverInput& input, const JresSolverOptions& options, bool diagnosticMode)
+    : m_input(input), m_options(options), m_diagnosticMode(diagnosticMode)
 {
     // Filter Participant Pools
     std::set<jres::internal::ID> seenNames;
@@ -349,7 +349,7 @@ jres::internal::SolverOutput JresStandardSolver::solve()
     // Apply Rest Constraints
     bool enforceCombinedRest = (m_options.spotterMode == JRES_SPOTTER_MODE_INTEGRATED);
     jres::constraints::apply_minimum_rest_constraints(*m_highs, m_input, m_input.teamMembers, m_driverWorkVars, m_spotterWorkVars, enforceCombinedRest, m_slackInfo);
-    jres::constraints::apply_max_busy_time_constraints(*m_highs, m_input, m_input.teamMembers, m_driverWorkVars, m_spotterWorkVars, enforceCombinedRest, m_slackInfo);
+    jres::constraints::apply_max_busy_time_constraints(*m_highs, m_input, m_input.teamMembers, m_driverWorkVars, m_spotterWorkVars, enforceCombinedRest, m_slackInfo, nullptr, m_diagnosticMode);
 
 
     // --- Solve Main Model (Drivers + Spotters if Integrated) ---
@@ -397,7 +397,8 @@ jres::internal::SolverOutput JresStandardSolver::solve()
         colValues,
         m_input,
         m_driverPool,
-        m_spotterPool
+        m_spotterPool,
+        m_diagnosticMode
     );
     output.diagnosis.insert(output.diagnosis.end(), formattedDiags.begin(), formattedDiags.end());
 
@@ -481,8 +482,11 @@ jres::internal::SolverOutput JresStandardSolver::solve()
                 }
             }
 
-            // Apply Max Busy Constraints (taking fixed drivers into account)
-            jres::constraints::apply_max_busy_time_constraints(spotterSolver, m_input, m_input.teamMembers, m_driverWorkVars, m_spotterWorkVars, true, m_slackInfo, &output.schedule);
+            // Apply Max Busy Constraints (taking fixed drivers into account).
+            // Note: minimumRestHours is intentionally not enforced in Sequential spotter mode
+            // because spotters are optional/secondary; combined driver+spotter rest is enforced
+            // in JRES_SPOTTER_MODE_INTEGRATED.
+            jres::constraints::apply_max_busy_time_constraints(spotterSolver, m_input, m_input.teamMembers, m_driverWorkVars, m_spotterWorkVars, true, m_slackInfo, &output.schedule, m_diagnosticMode);
 
             // Incentivize Spotting Adjacent to Driving (Proximity & Role Coupling)
             // Calculate Rewards per Block Var

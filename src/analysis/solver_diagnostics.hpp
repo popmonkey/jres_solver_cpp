@@ -45,7 +45,8 @@ std::vector<std::string> formatHumanDiagnostic(
     const std::vector<double>& colValues,
     const jres::internal::SolverInput& input,
     const std::vector<jres::internal::TeamMember>& driverPool,
-    const std::vector<jres::internal::TeamMember>& spotterPool
+    const std::vector<jres::internal::TeamMember>& spotterPool,
+    bool includeDetailedAlternatives = false
 );
 
 } // namespace jres::analysis

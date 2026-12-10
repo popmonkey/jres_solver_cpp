@@ -33,8 +33,9 @@ void add_role_coupling_incentive(
                 // If there is a transition from driving (stint s) to spotting (stint s+1), reward it.
                 
                 int coupling_var = highs->getNumCol();
+                // Continuous [0, 1] is exact here: d_var and s_var are binary, and minimizing
+                // -weight * z subject to z <= d_var, z <= s_var forces z in {0, 1} at optimum.
                 highs->addVar(0.0, 1.0);
-                highs->changeColIntegrality(coupling_var, HighsVarType::kInteger);
                 highs->changeColCost(coupling_var, -weight);
 
                 // z <= d_var

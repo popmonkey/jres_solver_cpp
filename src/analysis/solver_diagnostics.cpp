@@ -154,6 +154,7 @@ std::string formatStintList(const std::vector<int>& indices, const jres::interna
     
     std::vector<int> sorted = indices;
     std::sort(sorted.begin(), sorted.end());
+    sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
     
     std::ostringstream ss;
     for (size_t i = 0; i < sorted.size(); ++i) {
@@ -178,7 +179,8 @@ std::vector<std::string> formatHumanDiagnostic(
     const std::vector<double>& colValues,
     const jres::internal::SolverInput& input,
     const std::vector<jres::internal::TeamMember>& driverPool,
-    const std::vector<jres::internal::TeamMember>& spotterPool)
+    const std::vector<jres::internal::TeamMember>& spotterPool,
+    bool includeDetailedAlternatives)
 {
     using namespace jres::internal;
     std::vector<std::string> report;
@@ -208,24 +210,40 @@ std::vector<std::string> formatHumanDiagnostic(
     std::map<ViolationKey, std::vector<int>> groupedViolations;
     std::vector<std::string> globalViolations;
 
-    // Build reverse map for variable index -> (MemberName, Stint, Role)
-    std::map<int, std::tuple<std::string, int, std::string>> varToInfo;
+    // Build reverse map for variable index -> list of (MemberID, MemberName, Stint, Role)
+    // (A single block variable covers multiple stints when consecutiveStints > 1.)
+    struct VarAssignmentInfo {
+        ID memberId;
+        std::string memberName;
+        int stintIdx;
+        std::string role;
+    };
+    std::map<int, std::vector<VarAssignmentInfo>> varToInfo;
     
     for(const auto& [key, varIdx] : driverWorkVars) {
-        varToInfo[varIdx] = std::make_tuple(input.strings.get_string(key.first), key.second, "Driver");
+        varToInfo[varIdx].push_back({key.first, input.strings.get_string(key.first), key.second, "Driver"});
     }
     for(const auto& [key, varIdx] : spotterWorkVars) {
-        varToInfo[varIdx] = std::make_tuple(input.strings.get_string(key.first), key.second, "Spotter");
+        varToInfo[varIdx].push_back({key.first, input.strings.get_string(key.first), key.second, "Spotter"});
     }
+
+    // Track unavailable driver violations for detailed alternatives analysis
+    std::map<ViolationKey, ID> unavailableDriverIds;
 
     // Check Unavailable (Priority 0)
     for (int varIdx : unavailableVars) {
         if (varIdx < (int)colValues.size() && colValues[varIdx] > 0.5) {
-            if (varToInfo.count(varIdx)) {
-                auto [member, stintIdx, role] = varToInfo[varIdx];
-                std::string reason = std::string("No one could ") + (role == "Spotter" ? "spot" : "drive") + 
-                                     " without being Unavailable (" + member + ")";
-                groupedViolations[{0, reason, member}].push_back(stintIdx);
+            auto infoIt = varToInfo.find(varIdx);
+            if (infoIt != varToInfo.end()) {
+                for (const auto& entry : infoIt->second) {
+                    std::string reason = std::string("No one could ") + (entry.role == "Spotter" ? "spot" : "drive") + 
+                                         " without being Unavailable (" + entry.memberName + ")";
+                    ViolationKey vKey{0, reason, entry.memberName};
+                    groupedViolations[vKey].push_back(entry.stintIdx);
+                    if (entry.role == "Driver") {
+                        unavailableDriverIds[vKey] = entry.memberId;
+                    }
+                }
             }
         }
     }
@@ -253,19 +271,21 @@ std::vector<std::string> formatHumanDiagnostic(
             } else {
                 // Try to attribute global violation to stints
                 bool assignedAny = false;
-                for(const auto& [vIdx, tupleInfo] : varToInfo) {
-                    auto [memName, stintIdx, role] = tupleInfo;
-                    if (memName == infoMemberName && colValues[vIdx] > 0.5) {
-                        std::string reason;
-                        if (priority == 1) reason = "Max Busy Time exceeded (" + memName + ")";
-                        else if (priority == 2) {
-                            if (info.type.find("Fair Share") != std::string::npos) reason = "Fair Share Rules violated (" + memName + ")";
-                            else reason = "Rest Rules violated (" + memName + ")";
-                        }
-                        else reason = info.type + " (" + memName + ")";
+                for(const auto& [vIdx, entries] : varToInfo) {
+                    if (vIdx >= (int)colValues.size() || colValues[vIdx] <= 0.5) continue;
+                    for (const auto& entry : entries) {
+                        if (entry.memberName == infoMemberName) {
+                            std::string reason;
+                            if (priority == 1) reason = "Max Busy Time exceeded (" + entry.memberName + ")";
+                            else if (priority == 2) {
+                                if (info.type.find("Fair Share") != std::string::npos) reason = "Fair Share Rules violated (" + entry.memberName + ")";
+                                else reason = "Rest Rules violated (" + entry.memberName + ")";
+                            }
+                            else reason = info.type + " (" + entry.memberName + ")";
 
-                        groupedViolations[{priority, reason, memName}].push_back(stintIdx);
-                        assignedAny = true;
+                            groupedViolations[{priority, reason, entry.memberName}].push_back(entry.stintIdx);
+                            assignedAny = true;
+                        }
                     }
                 }
                 
@@ -300,6 +320,17 @@ std::vector<std::string> formatHumanDiagnostic(
         // Actionable Advice
         if (key.priority == 0) { 
              report.push_back("   -> Advice: Mark " + key.member + " as Available during this window.");
+             if (includeDetailedAlternatives) {
+                 auto drvIt = unavailableDriverIds.find(key);
+                 if (drvIt != unavailableDriverIds.end() && !stints.empty()) {
+                     std::vector<int> sortedStints = stints;
+                     std::sort(sortedStints.begin(), sortedStints.end());
+                     sortedStints.erase(std::unique(sortedStints.begin(), sortedStints.end()), sortedStints.end());
+                     report.push_back(explain_assignment_failure(
+                         sortedStints.front(), drvIt->second, input, driverPool, driverWorkVars, colValues
+                     ));
+                 }
+             }
         } else if (key.priority == 1) { 
              report.push_back("   -> Advice: Increase 'Maximum Busy Hours' (currently " + std::to_string(input.maximumBusyHours) + "h) or add more participants.");
         } else if (key.priority == 2) { 
