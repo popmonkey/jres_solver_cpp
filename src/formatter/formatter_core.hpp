@@ -23,7 +23,7 @@ namespace jres {
 
     struct MemberItinerary {
         std::vector<ItineraryItem> items;
-        int tz_offset;
+        double tz_offset;
     };
 
     // --- Core File Generation Function ---
@@ -60,5 +60,7 @@ namespace jres {
         const nlohmann::json& data, 
         bool has_spotters
     );
+
+    std::string sanitize_zip_filename(const std::string& name);
 
 }
