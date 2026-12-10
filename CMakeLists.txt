@@ -12,6 +12,22 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 
 # Default to Shared libraries (Windows preference), but allow override
 option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+option(JRES_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+
+function(jres_apply_target_flags target_name)
+    if(MSVC)
+        target_compile_options(${target_name} PRIVATE /W4)
+        if(JRES_ENABLE_SANITIZERS)
+            target_compile_options(${target_name} PRIVATE /fsanitize=address)
+        endif()
+    else()
+        target_compile_options(${target_name} PRIVATE -Wall -Wextra)
+        if(JRES_ENABLE_SANITIZERS)
+            target_compile_options(${target_name} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            target_link_options(${target_name} PRIVATE -fsanitize=address,undefined)
+        endif()
+    endif()
+endfunction()
 
 # ==============================================================================
 #  VERSION STRATEGY
@@ -155,6 +171,7 @@ target_include_directories(cxxopts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/lib/cxx
 # --- JRES Utils (Static) ---
 add_library(jres_utils STATIC src/utils/date_utils.cpp src/utils/zip_writer.cpp)
 target_include_directories(jres_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+jres_apply_target_flags(jres_utils)
 
 # --- JRES Solver Core (Shared or Static) ---
 add_library(jres_solver_lib 
@@ -186,9 +203,9 @@ target_include_directories(jres_solver_lib PUBLIC
 )
 
 target_link_libraries(jres_solver_lib 
-    PRIVATE nlohmann_json 
-    PUBLIC ${HIGHS_LIBRARIES}
+    PRIVATE nlohmann_json ${HIGHS_LIBRARIES}
 )
+jres_apply_target_flags(jres_solver_lib)
 
 # --- Solver CLI ---
 add_executable(solver cmd/solver/cli.cpp)
@@ -203,13 +220,12 @@ target_include_directories(solver PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
 
-add_dependencies(solver jres_solver_lib)
-
 if (WIN32)
   target_link_directories(solver PRIVATE ${CMAKE_BINARY_DIR}/Release)
 endif()
 
 target_link_libraries(solver PRIVATE jres_solver_lib cxxopts nlohmann_json)
+jres_apply_target_flags(solver)
 
 # --- JRES Formatter Logic ---
 add_library(jres_formatter_lib STATIC src/formatter/formatter_core.cpp)
@@ -218,6 +234,7 @@ target_include_directories(jres_formatter_lib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
+jres_apply_target_flags(jres_formatter_lib)
 
 # --- Formatter CLI ---
 add_executable(formatter cmd/formatter/cli.cpp)
@@ -233,6 +250,7 @@ target_include_directories(formatter PRIVATE
 )
 
 target_link_libraries(formatter PRIVATE jres_formatter_lib cxxopts)
+jres_apply_target_flags(formatter)
 
 # ==============================================================================
 #  LINUX PORTABILITY
