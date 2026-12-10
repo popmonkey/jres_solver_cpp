@@ -102,20 +102,20 @@ if(APPLE)
 endif()
 
 # STRATEGY 1: Look for pre-built/installed package
-find_package(highs CONFIG QUIET)
+find_package(highs 1.16.1 CONFIG QUIET)
 
 if(TARGET highs::highs)
     message(STATUS "Found HiGHS via Config: highs::highs")
     set(HIGHS_LIBRARIES highs::highs)
 else()
     # STRATEGY 2: Build from Source (FetchContent)
-    message(STATUS "HiGHS not found. Downloading and building from source (v1.12.0)...")
+    message(STATUS "HiGHS not found. Downloading and building from source (v1.16.1)...")
     
     include(FetchContent)
     FetchContent_Declare(
         highs
         GIT_REPOSITORY https://github.com/ERGO-Code/HiGHS.git
-        GIT_TAG        v1.12.0
+        GIT_TAG        v1.16.1
     )
 
     # HiGHS Build Options
