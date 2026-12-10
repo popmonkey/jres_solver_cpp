@@ -19,8 +19,8 @@ jobs:
     runs-on: windows-2022
     env:
       # Match the tag/filename from your highs-artifacts.yml
-      HIGHS_TAG: highs-static-v1.12.0
-      HIGHS_ZIP: highs-v1.12.0-windows-x64.zip
+      HIGHS_TAG: highs-static-v1.16.1
+      HIGHS_ZIP: highs-v1.16.1-windows-x64.zip
       HIGHS_DIR: ${{ github.workspace }}\highs
       ASSET_NAME: "" 
       ROOT_DIR: ""

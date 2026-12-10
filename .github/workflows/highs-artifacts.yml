@@ -7,8 +7,8 @@ permissions:
   contents: write
 
 env:
-  HIGHS_VERSION: v1.12.0
-  RELEASE_TAG: highs-static-v1.12.0
+  HIGHS_VERSION: v1.16.1
+  RELEASE_TAG: highs-static-v1.16.1
   ARTIFACT_NAME: ""
 
 jobs:
