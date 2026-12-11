@@ -17,31 +17,52 @@ void add_role_coupling_incentive(
     const std::map<std::pair<jres::internal::ID, int>, int>& driverVars,
     const std::map<std::pair<jres::internal::ID, int>, int>& spotterVars,
     size_t numStints,
-    double weight)
+    double weight,
+    JresRoleCouplingMode mode)
 {
     if (numStints < 2 || std::abs(weight) < 1e-6) return;
 
+    const bool coupleD2S = (mode == JRES_ROLE_COUPLING_DRIVER_TO_SPOTTER || mode == JRES_ROLE_COUPLING_BOTH);
+    const bool coupleS2D = (mode == JRES_ROLE_COUPLING_SPOTTER_TO_DRIVER || mode == JRES_ROLE_COUPLING_BOTH);
+
+    auto add_transition = [&](int v1, int v2) {
+        int coupling_var = highs->getNumCol();
+        // Continuous [0, 1] is exact: v1 and v2 are binary.
+        highs->addVar(0.0, 1.0);
+        highs->changeColCost(coupling_var, -weight);
+
+        if (weight > 0.0) {
+            // Rewarding transition (minimizing -weight * z): z <= v1, z <= v2
+            highs->addRow(-kHighsInf, 0.0, 2, std::vector<int>{coupling_var, v1}.data(), std::vector<double>{1.0, -1.0}.data());
+            highs->addRow(-kHighsInf, 0.0, 2, std::vector<int>{coupling_var, v2}.data(), std::vector<double>{1.0, -1.0}.data());
+        } else {
+            // Penalizing transition (minimizing |weight| * z): z >= v1 + v2 - 1
+            highs->addRow(-1.0, kHighsInf, 3, std::vector<int>{coupling_var, v1, v2}.data(), std::vector<double>{1.0, -1.0, -1.0}.data());
+        }
+    };
+
     for (const auto &p : pool) {
         for (size_t s = 0; s < numStints - 1; ++s) {
-            bool hasDriver = driverVars.count({p.nameId, (int)s});
-            bool hasSpotter = spotterVars.count({p.nameId, (int)s + 1});
+            // Skip intra-block transitions where s and s+1 share the same block variable
+            if (driverVars.count({p.nameId, (int)s}) && driverVars.count({p.nameId, (int)s + 1}) &&
+                driverVars.at({p.nameId, (int)s}) == driverVars.at({p.nameId, (int)s + 1})) {
+                continue;
+            }
 
-            if (hasDriver && hasSpotter) {
-                int d_var = driverVars.at({p.nameId, (int)s});
-                int s_var = spotterVars.at({p.nameId, (int)s + 1});
+            if (coupleD2S) {
+                auto dIt = driverVars.find({p.nameId, (int)s});
+                auto sIt = spotterVars.find({p.nameId, (int)s + 1});
+                if (dIt != driverVars.end() && sIt != spotterVars.end()) {
+                    add_transition(dIt->second, sIt->second);
+                }
+            }
 
-                // If there is a transition from driving (stint s) to spotting (stint s+1), reward it.
-                
-                int coupling_var = highs->getNumCol();
-                // Continuous [0, 1] is exact here: d_var and s_var are binary, and minimizing
-                // -weight * z subject to z <= d_var, z <= s_var forces z in {0, 1} at optimum.
-                highs->addVar(0.0, 1.0);
-                highs->changeColCost(coupling_var, -weight);
-
-                // z <= d_var
-                highs->addRow(-kHighsInf, 0.0, 2, std::vector<int>{coupling_var, d_var}.data(), std::vector<double>{1.0, -1.0}.data());
-                // z <= s_var
-                highs->addRow(-kHighsInf, 0.0, 2, std::vector<int>{coupling_var, s_var}.data(), std::vector<double>{1.0, -1.0}.data());
+            if (coupleS2D) {
+                auto sIt = spotterVars.find({p.nameId, (int)s});
+                auto dIt = driverVars.find({p.nameId, (int)s + 1});
+                if (sIt != spotterVars.end() && dIt != driverVars.end()) {
+                    add_transition(sIt->second, dIt->second);
+                }
             }
         }
     }

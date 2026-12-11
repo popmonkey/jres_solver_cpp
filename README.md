@@ -14,6 +14,7 @@ The `jres_solver` tool supports several optimization parameters:
 *   **General:** `-i` (Input), `-o` (Output), `-t` (Time Limit), `-s` (Spotter Mode)
 *   **Advanced Weights:**
     *   `--role-coupling-weight`: Incentive for role coupling (positive incentivizes coupling)
+    *   `--role-coupling-mode`: Direction for role coupling (`driver-to-spotter`, `spotter-to-driver`, `both`)
     *   `--rotation-beat-weight`: Penalty for fairness deviation (positive incentivizes adherence)
 
 See [TOOLS.md](./TOOLS.md) for full usage.
@@ -103,6 +104,7 @@ These structs are used to represent the availability of team members.
 | `optimalityGap` | `double` | Solver stops when the gap to optimal is less than this (e.g., `0.2`). |
 | `roleCouplingWeight`| `double` | Weight for coupling driver and spotter roles (default: `0.0`). |
 | `rotationBeatWeight`| `double` | Weight for adhering to a rotation beat or fairness metric (default: `0.0`). |
+| `roleCouplingMode`  | `JresRoleCouplingMode` | Direction for role coupling (`DRIVER_TO_SPOTTER`, `SPOTTER_TO_DRIVER`, `BOTH`; default: `DRIVER_TO_SPOTTER`). |
 
 `JresScheduleEntry`
 

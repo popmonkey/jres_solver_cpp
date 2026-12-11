@@ -308,7 +308,9 @@ jres::internal::SolverOutput JresStandardSolver::solve()
         
         add_participant_model(*m_highs, m_spotterPool, m_spotterWorkVars);
 
-        jres::constraints::add_role_coupling_incentive(m_highs.get(), m_driverPool, m_driverWorkVars, m_spotterWorkVars, m_input.stints.size(), m_options.roleCouplingWeight);
+        jres::constraints::add_role_coupling_incentive(
+            m_highs.get(), m_driverPool, m_driverWorkVars, m_spotterWorkVars,
+            m_input.stints.size(), m_options.roleCouplingWeight, m_options.roleCouplingMode);
 
         // Spotter Balancing
         if (!m_spotterPool.empty()) {
@@ -490,6 +492,12 @@ jres::internal::SolverOutput JresStandardSolver::solve()
 
             // Incentivize Spotting Adjacent to Driving (Proximity & Role Coupling)
             // Calculate Rewards per Block Var
+            const bool hasCouplingWeight = std::abs(m_options.roleCouplingWeight) > 1e-6;
+            const bool coupleD2S = (m_options.roleCouplingMode == JRES_ROLE_COUPLING_DRIVER_TO_SPOTTER ||
+                                    m_options.roleCouplingMode == JRES_ROLE_COUPLING_BOTH);
+            const bool coupleS2D = (m_options.roleCouplingMode == JRES_ROLE_COUPLING_SPOTTER_TO_DRIVER ||
+                                    m_options.roleCouplingMode == JRES_ROLE_COUPLING_BOTH);
+
             std::map<int, double> spotterRewards;
             for (const auto& p : m_spotterPool) {
                 for (size_t s = 0; s < m_input.stints.size(); ++s) {
@@ -498,10 +506,18 @@ jres::internal::SolverOutput JresStandardSolver::solve()
                      
                      double additionalReward = 0.0;
                      if (s > 0 && output.schedule[s-1].driverId == p.nameId) {
-                         additionalReward += (std::abs(m_options.roleCouplingWeight) > 1e-6) ? -m_options.roleCouplingWeight : kRewardProximity;
+                         if (hasCouplingWeight) {
+                             if (coupleD2S) additionalReward += -m_options.roleCouplingWeight;
+                         } else {
+                             additionalReward += kRewardProximity;
+                         }
                      }
                      if (s < m_input.stints.size() - 1 && output.schedule[s+1].driverId == p.nameId) {
-                        additionalReward += kRewardProximity;
+                         if (hasCouplingWeight) {
+                             if (coupleS2D) additionalReward += -m_options.roleCouplingWeight;
+                         } else {
+                             additionalReward += kRewardProximity;
+                         }
                      }
                      spotterRewards[varIdx] += additionalReward;
                 }
