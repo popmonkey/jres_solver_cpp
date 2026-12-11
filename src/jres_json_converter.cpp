@@ -37,6 +37,20 @@ std::string to_string(JresSpotterMode mode) {
     }
 }
 
+// Helper function to convert JresRoleCouplingMode to string
+std::string to_string(JresRoleCouplingMode mode) {
+    switch (mode) {
+        case JRES_ROLE_COUPLING_DRIVER_TO_SPOTTER:
+            return "driver-to-spotter";
+        case JRES_ROLE_COUPLING_SPOTTER_TO_DRIVER:
+            return "spotter-to-driver";
+        case JRES_ROLE_COUPLING_BOTH:
+            return "both";
+        default:
+            return "driver-to-spotter";
+    }
+}
+
 // Helper function to convert string to JresAvailability
 JresAvailability to_jres_availability(const std::string& s) {
     if (s == "Available") {
@@ -210,6 +224,7 @@ JRES_SOLVER_API char* jres_output_to_json(const JresSolverOutput* output) {
             options_json["allowNoSpotter"] = output->options->allowNoSpotter;
             options_json["optimalityGap"] = output->options->optimalityGap;
             options_json["roleCouplingWeight"] = output->options->roleCouplingWeight;
+            options_json["roleCouplingMode"] = to_string(output->options->roleCouplingMode);
             options_json["rotationBeatWeight"] = output->options->rotationBeatWeight;
             j["options"] = options_json;
         }

@@ -41,7 +41,8 @@ int main(int argc, char **argv)
         ("g,optimality-gap", "Solver stops when the gap to optimal is less than this (e.g., 0.2 for 20%).", cxxopts::value<double>()->default_value("0.2"));
 
     options.add_options("Advanced Optimization")
-        ("role-coupling-weight", "Reward weight for coupling roles (positive incentivizes driver->spotter).", cxxopts::value<double>()->default_value("0.0"))
+        ("role-coupling-weight", "Reward weight for coupling driver and spotter roles.", cxxopts::value<double>()->default_value("0.0"))
+        ("role-coupling-mode", "Direction for role coupling (driver-to-spotter, spotter-to-driver, both).", cxxopts::value<std::string>()->default_value("driver-to-spotter"))
         ("rotation-beat-weight", "Penalty weight for rotation deviation (positive incentivizes adherence).", cxxopts::value<double>()->default_value("0.0"));
 
     auto result = options.parse(argc, argv);
@@ -96,7 +97,7 @@ int main(int argc, char **argv)
     }
 
     // Build Solver Options Struct
-    JresSolverOptions solverOptions;
+    JresSolverOptions solverOptions = {};
     solverOptions.timeLimit = result["time-limit"].as<int>();
     
     // --- Translate spotter-mode string to enum ---
@@ -116,6 +117,19 @@ int main(int argc, char **argv)
     solverOptions.allowNoSpotter = result["allow-no-spotter"].as<bool>();
     solverOptions.optimalityGap = result["optimality-gap"].as<double>();
     solverOptions.roleCouplingWeight = result["role-coupling-weight"].as<double>();
+
+    std::string roleCouplingModeStr = result["role-coupling-mode"].as<std::string>();
+    if (roleCouplingModeStr == "driver-to-spotter") {
+        solverOptions.roleCouplingMode = JRES_ROLE_COUPLING_DRIVER_TO_SPOTTER;
+    } else if (roleCouplingModeStr == "spotter-to-driver") {
+        solverOptions.roleCouplingMode = JRES_ROLE_COUPLING_SPOTTER_TO_DRIVER;
+    } else if (roleCouplingModeStr == "both") {
+        solverOptions.roleCouplingMode = JRES_ROLE_COUPLING_BOTH;
+    } else {
+        std::cerr << "[App] Error: Invalid role coupling mode '" << roleCouplingModeStr << "'. Must be 'driver-to-spotter', 'spotter-to-driver', or 'both'." << std::endl;
+        return 1;
+    }
+
     solverOptions.rotationBeatWeight = result["rotation-beat-weight"].as<double>();
 
     // Call the Solver Library

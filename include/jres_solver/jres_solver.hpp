@@ -53,6 +53,15 @@ typedef enum JresSpotterMode {
 } JresSpotterMode;
 
 /**
+ * @brief Enum for role coupling transition direction.
+ */
+typedef enum JresRoleCouplingMode {
+    JRES_ROLE_COUPLING_DRIVER_TO_SPOTTER = 0,
+    JRES_ROLE_COUPLING_SPOTTER_TO_DRIVER = 1,
+    JRES_ROLE_COUPLING_BOTH = 2
+} JresRoleCouplingMode;
+
+/**
  * @brief Options for the solver.
  */
 typedef struct JresSolverOptions {
@@ -64,10 +73,12 @@ typedef struct JresSolverOptions {
     bool allowNoSpotter;
     /** @brief The solver will terminate when the gap between the primal and dual objective bound is less than this value. */
     double optimalityGap;
-    /** @brief Weight for coupling driver and spotter roles (integrated mode only). */
+    /** @brief Weight for coupling driver and spotter roles (positive incentivizes transitions per roleCouplingMode). */
     double roleCouplingWeight;
     /** @brief Weight for adhering to a rotation beat or fairness metric (default: 0.0). */
     double rotationBeatWeight;
+    /** @brief Direction for role coupling transitions (default: JRES_ROLE_COUPLING_DRIVER_TO_SPOTTER). */
+    JresRoleCouplingMode roleCouplingMode;
 } JresSolverOptions;
 
 /**

@@ -48,6 +48,7 @@ int main(void) {
     options.spotterMode = JRES_SPOTTER_MODE_NONE;
     options.allowNoSpotter = true;
     options.optimalityGap = 0.0;
+    options.roleCouplingMode = JRES_ROLE_COUPLING_SPOTTER_TO_DRIVER;
 
     JresSolverOutput* output = solve_race_schedule(input, &options);
     if (check(output != NULL, "solve_race_schedule returned output")) {
@@ -63,7 +64,9 @@ int main(void) {
     }
 
     char* out_json = jres_output_to_json(output);
-    if (check(out_json != NULL && strstr(out_json, "Driver1") != NULL, "jres_output_to_json contains Driver1")) {
+    if (check(out_json != NULL && strstr(out_json, "Driver1") != NULL &&
+              strstr(out_json, "spotter-to-driver") != NULL,
+              "jres_output_to_json contains Driver1 and roleCouplingMode")) {
         free_json_string(out_json);
         free_jres_solver_output(output);
         free_jres_solver_input(input);

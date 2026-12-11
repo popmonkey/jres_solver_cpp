@@ -5,6 +5,7 @@
  */
 #pragma once
 #include "../jres_internal_types.hpp"
+#include "jres_solver/jres_solver.hpp"
 #include <map>
 #include <vector>
 
@@ -18,7 +19,8 @@ namespace jres::constraints {
         const std::map<std::pair<jres::internal::ID, int>, int>& driverVars,
         const std::map<std::pair<jres::internal::ID, int>, int>& spotterVars,
         size_t numStints,
-        double weight);
+        double weight,
+        JresRoleCouplingMode mode = JRES_ROLE_COUPLING_DRIVER_TO_SPOTTER);
 
     void add_balancing_constraints(
         Highs &highs,
